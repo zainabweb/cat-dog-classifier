@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cat vs Dog Classifier</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 24px;
+            padding: 40px;
+            width: 500px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        .header-emoji { font-size: 48px; margin-bottom: 10px; }
+        h1 { font-size: 28px; color: #2d3748; margin-bottom: 6px; }
+        .subtitle { color: #718096; font-size: 14px; margin-bottom: 20px; }
+        .warning {
+            background: #fffbeb;
+            border: 1px solid #f6e05e;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 12px;
+            color: #744210;
+            margin-bottom: 20px;
+        }
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 16px;
+            padding: 40px 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+            background: #f7fafc;
+        }
+        .upload-area:hover { border-color: #667eea; background: #ebf4ff; }
+        .upload-icon { font-size: 40px; margin-bottom: 10px; }
+        .upload-text { color: #4a5568; font-size: 15px; margin-bottom: 4px; }
+        .upload-hint { color: #a0aec0; font-size: 12px; }
+        #fileInput { display: none; }
+        #preview {
+            width: 100%;
+            max-height: 280px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+            border: 2px solid #e2e8f0;
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(102,126,234,0.5); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .loading { display: none; color: #667eea; font-size: 15px; margin: 10px 0; }
+        .result-box { display: none; border-radius: 16px; padding: 24px; margin-top: 10px; }
+        .result-box.dog { background: #ebf8ff; border: 2px solid #90cdf4; }
+        .result-box.cat { background: #fff5f5; border: 2px solid #feb2b2; }
+        .result-box.unknown { background: #fff5f5; border: 2px solid #fc8181; }
+        .result-emoji { font-size: 60px; margin-bottom: 8px; }
+        .result-label { font-size: 36px; font-weight: 700; margin-bottom: 6px; }
+        .result-label.dog { color: #2b6cb0; }
+        .result-label.cat { color: #c53030; }
+        .result-label.unknown { color: #c53030; font-size: 22px; }
+        .result-confidence { font-size: 16px; color: #718096; margin-bottom: 16px; }
+        .progress-bar { background: #e2e8f0; border-radius: 50px; height: 12px; overflow: hidden; margin-bottom: 16px; }
+        .progress-fill { height: 100%; border-radius: 50px; transition: width 1.2s ease; width: 0%; }
+        .progress-fill.dog { background: linear-gradient(90deg, #4299e1, #2b6cb0); }
+        .progress-fill.cat { background: linear-gradient(90deg, #fc8181, #c53030); }
+        .btn-try {
+            background: transparent;
+            border: 2px solid #667eea;
+            color: #667eea;
+            padding: 10px 28px;
+            border-radius: 50px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            margin: 4px;
+        }
+        .btn-try:hover { background: #667eea; color: white; }
+        .btn-delete {
+            background: transparent;
+            border: 2px solid #e53e3e;
+            color: #e53e3e;
+            padding: 10px 28px;
+            border-radius: 50px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            margin: 4px;
+        }
+        .btn-delete:hover { background: #e53e3e; color: white; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header-emoji">🐾</div>
+    <h1>Cat vs Dog Classifier</h1>
+    <p class="subtitle">Upload a photo — AI will classify it instantly!</p>
+    <div class="warning">⚠️ Please upload only cat or dog images for accurate results</div>
+
+    <div class="upload-area" id="uploadArea"
+         onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📸</div>
+        <p class="upload-text">Click to upload or drag & drop</p>
+        <p class="upload-hint">Supports JPG, PNG, WEBP</p>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*">
+    <img id="preview" src="" alt="preview">
+
+    <button class="btn" id="classifyBtn" onclick="classify()" disabled>
+        🔍 Classify Image
+    </button>
+
+    <div class="loading" id="loading">⏳ AI is analyzing your image...</div>
+
+    <div class="result-box" id="resultBox">
+        <div class="result-emoji" id="resultEmoji"></div>
+        <div class="result-label" id="resultLabel"></div>
+        <div class="result-confidence" id="resultConfidence"></div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div style="margin-top: 12px;">
+            <button class="btn-try" onclick="resetForm()">
+                🔄 Try Another
+            </button>
+            <button class="btn-delete" onclick="deleteRecord()">
+                🗑️ Delete Record
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const fileInput   = document.getElementById('fileInput');
+    const uploadArea  = document.getElementById('uploadArea');
+    const preview     = document.getElementById('preview');
+    const classifyBtn = document.getElementById('classifyBtn');
+
+    let lastRecordId = null;
+
+    fileInput.addEventListener('change', function() {
+        const file = this.files[0];
+        if (file) showPreview(file);
+    });
+
+    uploadArea.addEventListener('dragover', e => {
+        e.preventDefault();
+        uploadArea.style.borderColor = '#667eea';
+        uploadArea.style.background  = '#ebf4ff';
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.style.borderColor = '#cbd5e0';
+        uploadArea.style.background  = '#f7fafc';
+    });
+
+    uploadArea.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadArea.style.borderColor = '#cbd5e0';
+        uploadArea.style.background  = '#f7fafc';
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            fileInput.files = e.dataTransfer.files;
+            showPreview(file);
+        }
+    });
+
+    function showPreview(file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            preview.src           = e.target.result;
+            preview.style.display = 'block';
+            uploadArea.style.display = 'none';
+            classifyBtn.disabled  = false;
+            document.getElementById('resultBox').style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function classify() {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        classifyBtn.disabled = true;
+        document.getElementById('loading').style.display  = 'block';
+        document.getElementById('resultBox').style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                body:   formData
+            });
+
+            const data = await response.json();
+            document.getElementById('loading').style.display = 'none';
+
+            // save record id
+            lastRecordId = data.id;
+
+            const resultBox = document.getElementById('resultBox');
+
+            // UNKNOWN
+            if (data.status === 'rejected') {
+                resultBox.className     = 'result-box unknown';
+                resultBox.style.display = 'block';
+                document.getElementById('resultEmoji').textContent      = 'X';
+                document.getElementById('resultLabel').textContent      = 'NOT A CAT OR DOG!';
+                document.getElementById('resultLabel').className        = 'result-label unknown';
+                document.getElementById('resultConfidence').textContent = 'Please upload a cat or dog image only!';
+                document.getElementById('progressFill').style.width     = '0%';
+                return;
+            }
+
+            // ERROR
+            if (data.status === 'error') {
+                alert('Error: ' + data.message);
+                classifyBtn.disabled = false;
+                return;
+            }
+
+            // SUCCESS
+            const label = data.label.toLowerCase();
+            resultBox.className     = 'result-box ' + label;
+            resultBox.style.display = 'block';
+
+            document.getElementById('resultEmoji').textContent      = data.emoji;
+            document.getElementById('resultLabel').textContent      = data.label;
+            document.getElementById('resultLabel').className        = 'result-label ' + label;
+            document.getElementById('resultConfidence').textContent = 'Confidence: ' + data.confidence;
+
+            const fill = document.getElementById('progressFill');
+            fill.className = 'progress-fill ' + label;
+            setTimeout(() => { fill.style.width = data.confidence; }, 100);
+
+        } catch(err) {
+            document.getElementById('loading').style.display = 'none';
+            alert('Connection error: ' + err.message);
+            classifyBtn.disabled = false;
+        }
+    }
+
+    async function deleteRecord() {
+        if (!lastRecordId) {
+            alert('No record to delete!');
+            return;
+        }
+        if (!confirm('Delete this record from database?')) return;
+        await fetch(`/delete/${lastRecordId}`, { method: 'DELETE' });
+        alert('Record deleted!');
+        lastRecordId = null;
+        resetForm();
+    }
+
+    function resetForm() {
+        preview.style.display    = 'none';
+        uploadArea.style.display = 'block';
+        document.getElementById('resultBox').style.display   = 'none';
+        document.getElementById('progressFill').style.width  = '0%';
+        classifyBtn.disabled = true;
+        fileInput.value      = '';
+        lastRecordId         = null;
+    }
+</script>
+</body>
+</html>
